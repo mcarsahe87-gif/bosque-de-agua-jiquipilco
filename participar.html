@@ -16,6 +16,6 @@ const response=await fetch(endpoint,{method:'POST',headers:{apikey:key,'Content-
 const data=await response.json();if(!response.ok||data.success!==true)throw new Error(data.message||'No se pudo iniciar la participación.');
 if(typeof data.folio!=='string'||!/^BA-[0-9a-f-]{36}$/i.test(data.folio)||typeof data.token!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(data.token))throw new Error('Credenciales incompletas.');
 sessionStorage.setItem(storageKey,JSON.stringify({folio:data.folio,token:data.token}));
-const url=new URL('https://ee.kobotoolbox.org/x/6kvdaJN4');url.searchParams.set('d[group_po01b84/folio]',data.folio);location.assign(url.href);
+const url=new URL('https://ee.kobotoolbox.org/single/6kvdaJN4');url.searchParams.set('d[group_po01b84/folio]',data.folio);location.assign(url.href);
 }catch(e){busy=false;clearChallenge(e.message||'No se pudo iniciar. Intenta nuevamente.');if(window.turnstile&&widget!==undefined)turnstile.reset(widget);}};
 </script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=initTurnstile&render=explicit" async defer onerror="clearChallenge('No se pudo cargar la verificación. Recarga la página.')"></script></body></html>
