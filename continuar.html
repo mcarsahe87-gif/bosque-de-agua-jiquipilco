@@ -1,0 +1,404 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Continuar | Bosque de Agua de Jiquipilco</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#e9eee6;
+  color:#244336;
+  font:16px/1.55 system-ui,sans-serif;
+}
+main{
+  max-width:580px;
+  margin:24px auto;
+  background:#fff;
+  border-radius:18px;
+  overflow:hidden;
+  box-shadow:0 6px 30px #24433618;
+}
+header{
+  background:#244d3b;
+  color:white;
+  text-align:center;
+  padding:18px;
+  letter-spacing:2px;
+  font-size:12px;
+}
+section{padding:28px;text-align:center}
+h1{
+  font-size:clamp(28px,6vw,38px);
+  line-height:1.15;
+  margin:12px 0;
+}
+h2{font-size:22px}
+.subtitle{color:#58735d;font-size:16px}
+.symbol{font-size:48px;margin:16px 0}
+button{
+  width:100%;
+  padding:15px;
+  border:0;
+  border-radius:9px;
+  background:#244d3b;
+  color:white;
+  font:inherit;
+  font-weight:650;
+  cursor:pointer;
+  margin-top:12px;
+}
+button.secondary{
+  background:#edf2eb;
+  color:#244336;
+}
+button:disabled{opacity:.5;cursor:default}
+footer{
+  text-align:center;
+  padding:20px;
+  border-top:1px solid #dde5dc;
+  font-size:13px;
+}
+[hidden]{display:none!important}
+#message{min-height:48px}
+@media(max-width:600px){
+  main{margin:0;border-radius:0;min-height:100dvh}
+  section{padding:20px}
+}
+</style>
+</head>
+
+<body>
+<main>
+<header>PROYECTO DE INVESTIGACIÓN</header>
+
+<section>
+<div class="symbol" aria-hidden="true">🌲</div>
+
+<h1>Bosque de Agua de Jiquipilco</h1>
+
+<p class="subtitle">
+Biodiversidad, territorio y saberes comunitarios
+</p>
+
+<hr style="border:0;border-top:1px solid #dde5dc">
+
+<div id="symbol" class="symbol" aria-hidden="true">⏳</div>
+
+<h2 id="heading">Verificando tu participación</h2>
+
+<p id="message" role="status" aria-live="polite">
+Estamos comprobando el envío de tu cuestionario.
+</p>
+
+<div id="mapping" hidden>
+  <h2>Mapeo biocultural participativo</h2>
+
+  <p>
+    Identifica en el mapa los lugares que consideras
+    importantes por su biodiversidad, disponibilidad
+    de agua, valor cultural o por los cambios
+    ambientales que has observado.
+  </p>
+
+  <button id="mapButton">
+    Continuar al mapa participativo
+  </button>
+
+  <button id="finishButton" class="secondary">
+    Prefiero finalizar mi participación
+  </button>
+</div>
+
+<button id="retryButton" hidden>
+  Verificar nuevamente
+</button>
+
+</section>
+
+<footer>
+Universidad Intercultural del Estado de México
+</footer>
+</main>
+
+<script>
+
+// ===============================================
+// CONFIGURACIÓN
+// ===============================================
+
+const endpoint =
+  'https://jkzouqqyvfqsfdrxlgyr.supabase.co/functions/v1/verificar-cuestionario';
+
+const key =
+  'sb_publishable_Pa7ZSzJnlIBzjeYB8COIjA_ePKP7hq8';
+
+const storageKey = 'bosque_agua_participacion';
+
+const heading = document.getElementById('heading');
+const message = document.getElementById('message');
+const symbol = document.getElementById('symbol');
+const mapping = document.getElementById('mapping');
+const retryButton = document.getElementById('retryButton');
+const mapButton = document.getElementById('mapButton');
+const finishButton = document.getElementById('finishButton');
+
+let busy = false;
+let autorizado = false;
+
+// ===============================================
+// RECUPERAR CREDENCIALES
+// ===============================================
+
+function recuperarCredenciales(){
+
+  try{
+    const datos = JSON.parse(
+      sessionStorage.getItem(storageKey) || 'null'
+    );
+
+    if(
+      !datos ||
+      typeof datos.folio !== 'string' ||
+      typeof datos.token !== 'string'
+    ){
+      return null;
+    }
+
+    return datos;
+
+  }catch{
+    return null;
+  }
+}
+
+// ===============================================
+// ACTUALIZAR PANTALLA
+// ===============================================
+
+function mostrar(titulo, texto, icono){
+
+  heading.textContent = titulo;
+  message.textContent = texto;
+  symbol.textContent = icono;
+
+  mapping.hidden = true;
+  retryButton.hidden = true;
+  autorizado = false;
+}
+
+// ===============================================
+// VERIFICAR CUESTIONARIO
+// ===============================================
+
+async function verificar(){
+
+  if(busy) return;
+
+  const credenciales = recuperarCredenciales();
+
+  if(!credenciales){
+
+    mostrar(
+      'No encontramos tu sesión',
+      'Regresa a la pestaña original desde la que iniciaste tu participación. Si cerraste esa pestaña, solicita apoyo al equipo de investigación.',
+      'ℹ️'
+    );
+
+    return;
+  }
+
+  busy = true;
+
+  mostrar(
+    'Verificando tu participación',
+    'Estamos comprobando el envío de tu cuestionario.',
+    '⏳'
+  );
+
+  try{
+
+    const response = await fetch(endpoint,{
+      method:'POST',
+      headers:{
+        'apikey':key,
+        'Content-Type':'application/json'
+      },
+      body:JSON.stringify({
+        folio:credenciales.folio,
+        token:credenciales.token
+      }),
+      signal:AbortSignal.timeout(30000)
+    });
+
+    const data = await response.json();
+
+    if(!response.ok || data.success !== true){
+
+      if(data.estado === 'credenciales_invalidas'){
+
+        mostrar(
+          'Participación no autorizada',
+          'No fue posible validar tus credenciales. Solicita apoyo al equipo de investigación.',
+          'ℹ️'
+        );
+
+        return;
+      }
+
+      if(data.estado === 'registros_duplicados'){
+
+        mostrar(
+          'Tu participación requiere revisión',
+          'Solicita apoyo al equipo de investigación para verificar tu registro.',
+          'ℹ️'
+        );
+
+        return;
+      }
+
+      throw new Error('Error de verificación');
+    }
+
+    switch(data.estado){
+
+      case 'mapeo_autorizado':
+
+        if(
+          data.acceso_mapeo !== true ||
+          data.cuestionario_enviado !== true
+        ){
+          throw new Error('Respuesta inesperada');
+        }
+
+        mostrar(
+          '¡Gracias por compartir tus conocimientos!',
+          'Tu cuestionario se ha registrado correctamente.',
+          '✓'
+        );
+
+        autorizado = true;
+        mapping.hidden = false;
+
+        break;
+
+      case 'mapeo_no_autorizado':
+
+        mostrar(
+          '¡Gracias por participar!',
+          'Tu cuestionario se ha registrado correctamente. Agradecemos tu tiempo y tus conocimientos. Puedes cerrar esta ventana.',
+          '✓'
+        );
+
+        sessionStorage.removeItem(storageKey);
+
+        break;
+
+      case 'sin_consentimiento':
+
+        mostrar(
+          'Gracias por tu tiempo',
+          'Respetamos tu decisión de no participar en esta investigación.',
+          '🌿'
+        );
+
+        sessionStorage.removeItem(storageKey);
+
+        break;
+
+      case 'participacion_finalizada':
+
+        mostrar(
+          'Participación finalizada',
+          'Gracias por tu colaboración con nuestra investigación.',
+          '✓'
+        );
+
+        sessionStorage.removeItem(storageKey);
+
+        break;
+
+      case 'cuestionario_pendiente':
+
+        mostrar(
+          'Estamos confirmando tu cuestionario',
+          'El envío todavía no se ha confirmado. Espera unos segundos y vuelve a verificar.',
+          '⏳'
+        );
+
+        retryButton.hidden = false;
+
+        break;
+
+      case 'respuesta_incompleta':
+
+        mostrar(
+          'Tu participación requiere revisión',
+          'No encontramos una respuesta válida sobre el mapeo. Solicita apoyo al equipo de investigación.',
+          'ℹ️'
+        );
+
+        break;
+
+      default:
+
+        throw new Error('Estado desconocido');
+    }
+
+  }catch{
+
+    mostrar(
+      'No pudimos verificar tu participación',
+      'Es posible que exista un problema temporal de conexión. Puedes volver a intentarlo sin generar otro folio.',
+      '⚠️'
+    );
+
+    retryButton.hidden = false;
+
+  }finally{
+
+    busy = false;
+  }
+}
+
+// ===============================================
+// BOTONES
+// ===============================================
+
+retryButton.onclick = verificar;
+
+mapButton.onclick = function(){
+
+  if(!autorizado) return;
+
+  // Acceso provisional durante las pruebas.
+  // La versión V05 del visor recuperará
+  // automáticamente las credenciales.
+
+  location.assign('./index.html');
+};
+
+finishButton.onclick = function(){
+
+  sessionStorage.removeItem(storageKey);
+
+  mostrar(
+    '¡Gracias por participar!',
+    'Agradecemos tu contribución a nuestra investigación. Puedes cerrar esta ventana.',
+    '✓'
+  );
+};
+
+// ===============================================
+// INICIAR VERIFICACIÓN AUTOMÁTICA
+// ===============================================
+
+verificar();
+
+</script>
+</body>
+</html>
